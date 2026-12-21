@@ -1,35 +1,34 @@
 # StudyFlow — Student Academic & Study Management System
 
-StudyFlow is a responsive single-page web application concept for university students to organize courses, assignments, study sessions, notes and academic categories. It includes student and administrator experiences and a planned learning-resources feature powered by the Open Library API.
-
-> **Milestone 1 prototype:** The frontend is static and uses browser localStorage for demonstration data. It is not connected to a backend or database. Authentication and role switching are demonstration-only and are not security controls.
+StudyFlow is a responsive single-page application for university students to manage courses, assignments, study sessions, notes and academic categories. The application uses a PHP/FlightPHP REST API, MySQL through PDO, JWT authentication, student/admin authorization, and the Open Library Search API.
 
 ## Technology stack
-- Frontend: HTML5, CSS3, JavaScript, Bootstrap 5
-- Planned backend: PHP with FlightPHP REST framework
-- Planned database: MySQL accessed through PHP PDO
-- Planned authentication: JWT
-- Planned API documentation: OpenAPI / Swagger UI
-- Planned external API: Open Library Search API
+- Frontend: HTML5, CSS3, vanilla JavaScript, Bootstrap 5
+- Backend: PHP 8.1+, FlightPHP 3, layered routes → services → DAO → PDO
+- Database: MySQL 8+ / InnoDB / utf8mb4
+- Authentication: signed HS256 JSON Web Tokens (JWT), PHP `password_hash()` / `password_verify()`
+- API documentation: OpenAPI 3.0 and Swagger UI
+- External API: Open Library Search API (called through the backend)
 
-## Main features
-- Dashboard with academic summary and upcoming assignments
-- Course management
-- Assignment management with deadlines, priorities and statuses
-- Study session planner and history
-- Notes and categories
-- Learning resources search (Open Library feature placement and prototype integration)
-- Profile, settings and administrator panel
+## Features
+- Account registration and login
+- Student and administrator roles
+- JWT-protected API endpoints and current-user profile
+- Owner-scoped course, assignment, study-session, note and category CRUD
+- Administrator-only user listing/management endpoints
+- Dashboard, course management, assignment tracking, study planner, notes and categories
+- Learning-resource search through the backend Open Library integration
+- Request and error logging
 
-## Core database entities
+## Database entities
 1. Users
 2. Courses
-3. Assignments
-4. Study Sessions
-5. Notes
-6. Categories
+3. Categories
+4. Assignments
+5. Study Sessions
+6. Notes
 
-See [`database/ERD.md`](database/ERD.md) for the draft ERD and [`database/SCHEMA.md`](database/SCHEMA.md) for the physical MySQL schema. The Milestone 2 export and sample data are in [`database/studyflow.sql`](database/studyflow.sql).
+See [`database/ERD.md`](database/ERD.md), [`database/SCHEMA.md`](database/SCHEMA.md), and [`database/studyflow.sql`](database/studyflow.sql).
 
 ## Project structure
 ```text
@@ -37,120 +36,116 @@ studyflow/
 ├── index.html
 ├── frontend/
 │   ├── css/styles.css
-│   ├── js/{app.js,data.js}
-│   ├── views/                 # reserved for reusable HTML templates
-│   └── assets/images/
+│   └── js/
+│       ├── app.js
+│       ├── data.js                 # legacy M1 sample fixture; not used for live CRUD
+│       └── services/api.js         # authenticated API client
 ├── backend/
-│   ├── routes/
-│   ├── services/
+│   ├── config/                     # config.php is local and git-ignored
 │   ├── dao/
-│   ├── middleware/
-│   ├── config/config.example.php
-│   └── logs/                  # runtime logs are ignored by Git
-├── database/ERD.md
-├── docs/AI_LOG.md
-├── .gitignore
-└── README.md
+│   ├── middleware/AuthMiddleware.php
+│   ├── routes/api.php
+│   ├── services/                   # auth, JWT, entity services, logging, Open Library
+│   ├── logs/                       # runtime logs, git-ignored
+│   ├── index.php
+│   └── router.php
+├── database/
+├── docs/api/                       # OpenAPI + Swagger UI
+├── tests/
+└── AGENTS.md
 ```
 
-## Run the Milestone 1 prototype
-1. Download or clone the repository.
-2. Open the project folder in a terminal.
-3. Start a local static server, for example:
-   ```bash
-   php -S localhost:8000
-   ```
-4. Open `http://localhost:8000` in a browser.
+## Local setup
 
-A static server is recommended because it avoids browser restrictions on local files. Bootstrap and Google Fonts are loaded from CDNs, so those assets require an internet connection. The Open Library search feature also requires internet access.
+### 1. Requirements
+- PHP 8.1 or newer
+- PHP extensions: `pdo_mysql`, `openssl`; `mbstring` is recommended
+- MySQL 8+
+- Composer
 
-## Demo behavior
-- Navigation changes views without a full-page reload.
-- Course, assignment, session, note and category forms demonstrate CRUD interactions.
-- Prototype data is saved in browser localStorage. Use Settings → Reset sample data to restore the seed data.
-- Settings allows switching between Student and Administrator navigation for demonstration.
-- Learning Resources searches Open Library directly from the browser as a Milestone 1 feature preview. In the final architecture, the external API call will be moved behind a backend service/endpoint as required by the project specification.
-
-## Milestone 2: database and DAO layer
-1. Install MySQL 8.0+ and create a local database user.
-2. Import `database/studyflow.sql` using MySQL Workbench or `mysql -u YOUR_USER -p < database/studyflow.sql` (the script creates/selects `studyflow` and recreates its six development tables).
-3. Copy `backend/config/config.example.php` to `backend/config/config.php` and set the local host, port, database name, username and password.
-4. PHP 8+ with PDO and the `pdo_mysql` extension is required.
-5. DAO classes are in `backend/dao/`; load `DAOFactory.php` and call `DAOFactory::courses()` etc. The base class provides prepared-statement create/read/update/delete operations. Pass an authenticated owner ID to `findById`, `findAll`, `update` and `delete` for user-scoped access. Authentication middleware is a later milestone; do not expose DAO access directly to public requests.
-
-The real `config.php` is excluded from Git. Do not commit secrets. Run the DAO integration smoke test after importing the schema and configuring MySQL: `php tests/dao_smoke_test.php`. It creates temporary rows inside a transaction and rolls them back.
-
-## Roles
-- Student: manages their own academic records.
-- Administrator: has administrative user-management privileges.
-
-## External API
-Planned integration: [Open Library Search API](https://openlibrary.org/developers/api). It will support book discovery in the Learning Resources page. The final backend implementation must set timeouts, handle API errors, log failures and return a user-friendly response if the provider is unavailable.
-
-## API documentation and deployment
-Swagger/OpenAPI documentation and public deployment are not available yet; they are planned for later milestones. The course requires these links in the final README once the documentation and deployment exist.
-
-## Development sample accounts
-The SQL seed creates `alex@student.edu` (student) and `admin@studyflow.local` (admin). Both seed rows currently use a development password hash intended for the password `password`; verify it with PHP `password_verify()` after import and change these credentials before any public deployment. These SQL sample users are not yet connected to the Milestone 1 demo login. No production authentication exists until Milestone 4.
-
-## Git milestone workflow
-Create and submit a separate branch for each milestone (`milestone1`, `milestone2`, etc.). For Milestone 1, create a pull request from `milestone1`, add the required reviewer `ibu-web-programming2001`, and do **not** merge the milestone branch into `main` yourself. Follow the course LMS submission instructions.
-
-## AI usage documentation
-See [`AGENTS.md`](AGENTS.md) for architecture context and [`docs/AI_LOG.md`](docs/AI_LOG.md) for per-milestone AI usage, prompts, verification and correction notes. Review, test and understand every generated file before submission.
-
-
-## Milestone 3 — REST API, services and API documentation
-
-The backend now uses FlightPHP 3. Install dependencies from the project root:
-
+### 2. Install PHP dependencies
+From the project root:
 ```bash
 composer install
 ```
 
-Copy `backend/config/config.example.php` to `backend/config/config.php` and configure the MySQL connection. Import `database/studyflow.sql` into MySQL 8+ first. Then start the local development server from the project root:
+### 3. Create the database
+Import the development schema using MySQL Workbench or:
+```bash
+mysql -u YOUR_MYSQL_USER -p < database/studyflow.sql
+```
+The SQL script creates/selects the `studyflow` database and recreates the six development tables. **It drops existing tables first; use it only for a fresh development database or after backing up data.**
 
+### 4. Configure credentials and JWT signing key
+Copy `backend/config/config.example.php` to `backend/config/config.php`. Set your local database credentials and set the empty JWT secret to a cryptographically random secret of at least 32 characters. Generate one with:
+```bash
+php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"
+```
+Never commit `backend/config/config.php`, database credentials or the JWT secret. The file is excluded by `.gitignore`.
+
+### 5. Start the application
+From the project root:
 ```bash
 php -S 127.0.0.1:8000 -t . backend/router.php
 ```
+Open the application at `http://127.0.0.1:8000`.
 
-API health check: `http://127.0.0.1:8000/api/health`
+- Health check: `http://127.0.0.1:8000/api/health`
+- Swagger UI: `http://127.0.0.1:8000/docs/api/swagger.html`
+- OpenAPI source: `docs/api/openapi.yaml`
 
-Swagger UI: `http://127.0.0.1:8000/docs/api/swagger.html`
+The frontend uses `/api/v1` on the same origin. If the frontend is hosted on a different origin, add that exact origin to `cors.allowed_origins` in local `config.php`; do not use a wildcard with bearer-token requests.
 
-OpenAPI source: `docs/api/openapi.yaml`
+## Authentication and roles
+- `POST /api/v1/auth/register` accepts `full_name`, `email`, and `password`; the server always assigns the `student` role.
+- `POST /api/v1/auth/login` returns a signed access token and user profile.
+- Protected requests must send `Authorization: Bearer YOUR_TOKEN`.
+- `GET /api/v1/auth/me` returns the current account; `PATCH /api/v1/auth/profile` updates its name/email.
+- `POST /api/v1/auth/logout` is stateless: the browser discards its token. A copied token remains usable until its expiry (one hour by default).
+- Student data routes derive `user_id` from the verified token; submitted owner IDs are not trusted. The middleware rechecks the account and current role in MySQL on each protected request, so deleted accounts and role changes take effect immediately. Students can only access their own records.
+- `/api/v1/users` endpoints require the `admin` role. Do not grant admin privileges through public registration. Assign an administrator role only through a trusted local database operation.
 
-### REST endpoints
+### Development seed accounts
+The SQL seed includes:
+- Student: `alex@student.edu`
+- Administrator: `admin@studyflow.local`
+- Development password for both: `password`
 
-All entity endpoints use the `/api/v1` prefix and support `GET collection`, `GET /{id}`, `POST`, `PUT`, `PATCH`, and `DELETE`:
+These are development-only credentials. Change them before any public deployment. New registrations create student accounts only.
 
-- `/users`
+## REST API
+All resource routes use `/api/v1` and require a bearer token:
 - `/courses`
 - `/assignments`
 - `/study-sessions`
 - `/notes`
 - `/categories`
+- `/users` (administrator only)
 
-Learning resources: `GET /api/v1/resources/search?q=database&limit=10` proxies Open Library Search API and returns normalized book results. The backend applies a request timeout, validates the query, limits results, and returns a friendly `502` response if the provider is unavailable. Failures are written to `backend/logs/error.log` (the logs directory is ignored by Git).
+Each resource supports collection `GET`, item `GET /{id}`, `POST`, `PUT`/`PATCH`, and `DELETE` as applicable. Student resource queries are owner-scoped.
 
-### Layering
+Learning resources: `GET /api/v1/resources/search?q=database&limit=10` proxies Open Library, applies a timeout and result limit, and returns a safe error if the provider is unavailable.
 
-`backend/routes/api.php` → `backend/services/*Service.php` → `backend/dao/*DAO.php` → PDO/MySQL. Routes do not call DAOs. Each entity has its own service and validation rules. User passwords supplied during user creation/update are hashed with `password_hash`; password hashes are never included in API read responses.
+## Logging
+Runtime request metadata is written to `backend/logs/info.log`; server errors are written to `backend/logs/error.log`. Logs are excluded from Git. Passwords, JWTs and authorization headers must not be written to logs.
 
-**Milestone 3 security boundary:** JWT authentication, role authorization and request middleware are Milestone 4 requirements and are not yet active. Run this API only in a local development environment; do not expose it publicly until Milestone 4 is complete. The current entity API is a development CRUD surface, not a production-ready authenticated API.
-
-### Milestone 3 verification
-
-Run the service-level checks:
-
+## Tests
+Run syntax and unit smoke tests:
 ```bash
+find backend -name "*.php" -print0 | xargs -0 -n1 php -l
+node --check frontend/js/app.js
+node --check frontend/js/services/api.js
 php tests/service_smoke_test.php
+php tests/auth_smoke_test.php
 ```
-
 Run the DAO integration test after configuring MySQL and enabling `pdo_mysql`:
-
 ```bash
 php tests/dao_smoke_test.php
 ```
+Then complete browser-level tests for registration/login, roles, owner isolation, CRUD, profile changes, logout and Open Library search. A successful syntax check is not a substitute for testing against a live MySQL database.
 
-FlightPHP routes require Composer dependencies (`vendor/`). The current development container did not have Composer or `pdo_mysql`, so route execution against MySQL and live external-network testing must be completed on the developer machine.
+## Milestone workflow
+Use a separate Git branch for each milestone (`milestone1`, `milestone2`, `milestone3`, `milestone4`). Preserve previous milestone branches. Follow the course LMS instructions for pull requests, reviewers and submission.
+
+## AI usage documentation
+See [`AGENTS.md`](AGENTS.md) and [`docs/AI_LOG.md`](docs/AI_LOG.md). Review, test and understand the generated code before submitting it.

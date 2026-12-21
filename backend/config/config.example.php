@@ -9,6 +9,8 @@ return [
         'password' => 'change_me_locally',
         'charset' => 'utf8mb4',
     ],
-    'jwt' => ['secret' => 'replace_with_a_long_random_secret'],
+    'jwt' => ['secret' => '', 'ttl' => 3600],
+    // Add the exact frontend origin here only when frontend and API use different origins.
+    'cors' => ['allowed_origins' => []],
     'external_api' => ['open_library_base_url' => 'https://openlibrary.org'],
 ];

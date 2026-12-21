@@ -33,3 +33,13 @@ StudyFlow is a student academic and study management SPA with a PHP/MySQL backen
 - Milestone 2: MySQL schema/export/sample data and PDO DAO CRUD for at least five entities.
 - Milestone 3: services, FlightPHP routes, JSON status codes, OpenAPI/Swagger and backend external API. Routes call services only; services own validation and business rules; services are the only layer that calls DAOs.
 - Milestone 4: authentication, authorization, middleware, logging and connected frontend.
+
+
+## Milestone 4 security and integration rules
+- Public routes are limited to health, registration and login. All user data and resource-search routes require a valid HS256 bearer JWT.
+- Public registration always assigns the `student` role; never accept a client-supplied role or user ID as identity. Admin privileges must be assigned manually by a trusted database administrator.
+- Derive the owner ID from verified JWT claims, overwrite any submitted owner ID, and scope every student resource read/update/delete by that owner.
+- Store access tokens in sessionStorage in this implementation; never store passwords or JWTs in localStorage. Discard the token on logout and on 401 responses.
+- Keep JWT secret and database credentials in ignored `backend/config/config.php`; require a randomly generated JWT secret of at least 32 characters.
+- Log request metadata and server-side errors without logging passwords, bearer tokens, or other credentials.
+- The frontend must use `frontend/js/services/api.js` for backend requests. Do not restore localStorage demo CRUD or browser-side role switching.
