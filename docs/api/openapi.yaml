@@ -1,143 +1,250 @@
 openapi: 3.0.3
 info:
   title: StudyFlow API
-  version: 1.0.0
-  description: REST API for StudyFlow academic management and Open Library learning-resource search.
+  version: 1.1.0
+  description: >-
+    Authenticated REST API for StudyFlow. Public registration creates student accounts only.
+    Resource records are scoped to the authenticated owner; user administration is admin-only.
 servers:
-  - url: http://localhost:8000
-    description: Local development server with backend as document root
+  - url: http://127.0.0.1:8000
+    description: Local development server
+security:
+  - bearerAuth: []
 paths:
   /api/health:
     get:
+      security: []
       summary: API health check
       responses:
-        '200': {description: API is running}
-  /api/v1/users:
-    get: &listOperation
-      summary: List users
-      responses:
-        '200': {description: Collection returned}
-        '500': {$ref: '#/components/responses/ServerError'}
-    post: &createOperation
-      summary: Create user
-      requestBody: &jsonBody
+        '200': { description: API is running }
+  /api/v1/auth/register:
+    post:
+      security: []
+      summary: Register a student account
+      description: The role is always assigned as student by the server.
+      requestBody:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/GenericObject'}
+            schema:
+              type: object
+              required: [full_name, email, password]
+              properties:
+                full_name: { type: string, maxLength: 120 }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
       responses:
-        '201': {description: Created}
-        '400': {$ref: '#/components/responses/BadRequest'}
-        '500': {$ref: '#/components/responses/ServerError'}
+        '201': { description: Account created and access token issued }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { description: Email address is already registered }
+  /api/v1/auth/login:
+    post:
+      security: []
+      summary: Sign in and receive a JWT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        '200': { description: Signed in; JWT and user profile returned }
+        '401': { description: Invalid credentials }
+  /api/v1/auth/me:
+    get:
+      summary: Return the current authenticated user's profile
+      responses:
+        '200': { description: Current user returned }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/auth/profile:
+    patch:
+      summary: Update current user's name and email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [full_name, email]
+              properties:
+                full_name: { type: string, maxLength: 120 }
+                email: { type: string, format: email }
+      responses:
+        '200': { description: Profile updated }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { description: Email address is already in use }
+  /api/v1/auth/logout:
+    post:
+      summary: Sign out the current client session
+      description: JWT is stateless; the client discards it and it expires automatically.
+      responses:
+        '200': { description: Signed out }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/users:
+    get:
+      summary: List users (administrator only)
+      responses:
+        '200': { description: Users returned without password hashes }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      summary: Create a user (administrator only)
+      requestBody: { $ref: '#/components/requestBodies/JsonObject' }
+      responses:
+        '201': { description: User created }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /api/v1/users/{id}:
-    parameters: [&idParameter {$ref: '#/components/parameters/id'}]
-    get: &getOperation
-      summary: Get users record
+    parameters: [ { $ref: '#/components/parameters/id' } ]
+    get:
+      summary: Get a user (administrator only)
       responses:
-        '200': {description: Record returned}
-        '404': {$ref: '#/components/responses/NotFound'}
-    put: &updateOperation
-      summary: Replace/update users record
-      requestBody: *jsonBody
+        '200': { description: User returned }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      summary: Update a user (administrator only)
+      requestBody: { $ref: '#/components/requestBodies/JsonObject' }
       responses:
-        '200': {description: Updated}
-        '400': {$ref: '#/components/responses/BadRequest'}
-        '404': {$ref: '#/components/responses/NotFound'}
-    patch: *updateOperation
-    delete: &deleteOperation
-      summary: Delete users record
+        '200': { description: User updated }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    delete:
+      summary: Delete a user (administrator only)
       responses:
-        '200': {description: Deleted}
-        '404': {$ref: '#/components/responses/NotFound'}
+        '200': { description: User deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /api/v1/courses:
-    get: *listOperation
-    post: *createOperation
+    get: &listOp
+      summary: List authenticated user's courses
+      responses:
+        '200': { description: Collection returned }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post: &createOp
+      summary: Create a resource for the authenticated user
+      requestBody: { $ref: '#/components/requestBodies/JsonObject' }
+      responses:
+        '201': { description: Resource created }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /api/v1/courses/{id}:
-    parameters: [*idParameter]
-    get: *getOperation
-    put: *updateOperation
-    patch: *updateOperation
-    delete: *deleteOperation
+    parameters: [ { $ref: '#/components/parameters/id' } ]
+    get: &getOp
+      summary: Get an owned course
+      responses:
+        '200': { description: Record returned }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch: &patchOp
+      summary: Update an owned resource
+      requestBody: { $ref: '#/components/requestBodies/JsonObject' }
+      responses:
+        '200': { description: Resource updated }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete: &deleteOp
+      summary: Delete an owned resource
+      responses:
+        '200': { description: Resource deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /api/v1/assignments:
-    get: *listOperation
-    post: *createOperation
+    get: *listOp
+    post: *createOp
   /api/v1/assignments/{id}:
-    parameters: [*idParameter]
-    get: *getOperation
-    put: *updateOperation
-    patch: *updateOperation
-    delete: *deleteOperation
+    parameters: [ { $ref: '#/components/parameters/id' } ]
+    get: *getOp
+    patch: *patchOp
+    delete: *deleteOp
   /api/v1/study-sessions:
-    get: *listOperation
-    post: *createOperation
+    get: *listOp
+    post: *createOp
   /api/v1/study-sessions/{id}:
-    parameters: [*idParameter]
-    get: *getOperation
-    put: *updateOperation
-    patch: *updateOperation
-    delete: *deleteOperation
+    parameters: [ { $ref: '#/components/parameters/id' } ]
+    get: *getOp
+    patch: *patchOp
+    delete: *deleteOp
   /api/v1/notes:
-    get: *listOperation
-    post: *createOperation
+    get: *listOp
+    post: *createOp
   /api/v1/notes/{id}:
-    parameters: [*idParameter]
-    get: *getOperation
-    put: *updateOperation
-    patch: *updateOperation
-    delete: *deleteOperation
+    parameters: [ { $ref: '#/components/parameters/id' } ]
+    get: *getOp
+    patch: *patchOp
+    delete: *deleteOp
   /api/v1/categories:
-    get: *listOperation
-    post: *createOperation
+    get: *listOp
+    post: *createOp
   /api/v1/categories/{id}:
-    parameters: [*idParameter]
-    get: *getOperation
-    put: *updateOperation
-    patch: *updateOperation
-    delete: *deleteOperation
+    parameters: [ { $ref: '#/components/parameters/id' } ]
+    get: *getOp
+    patch: *patchOp
+    delete: *deleteOp
   /api/v1/resources/search:
     get:
-      summary: Search Open Library books
+      summary: Search Open Library books (authenticated)
       parameters:
         - in: query
           name: q
           required: true
-          schema: {type: string, minLength: 1, maxLength: 120}
+          schema: { type: string, minLength: 1, maxLength: 120 }
         - in: query
           name: limit
-          schema: {type: integer, minimum: 1, maximum: 20, default: 10}
+          schema: { type: integer, minimum: 1, maximum: 20, default: 10 }
       responses:
-        '200': {description: Search results returned}
-        '400': {$ref: '#/components/responses/BadRequest'}
-        '502': {description: External API unavailable}
+        '200': { description: Search results returned }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '502': { description: External API unavailable }
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
   parameters:
     id:
       in: path
       name: id
       required: true
-      schema: {type: integer, minimum: 1}
+      schema: { type: integer, minimum: 1 }
+  requestBodies:
+    JsonObject:
+      required: true
+      content:
+        application/json:
+          schema: { type: object, additionalProperties: true }
   schemas:
-    GenericObject:
-      type: object
-      additionalProperties: true
     Error:
       type: object
       properties:
-        error: {type: string}
-        message: {type: string}
+        error: { type: string }
+        message: { type: string }
   responses:
     BadRequest:
       description: Invalid request data
       content:
         application/json:
-          schema: {$ref: '#/components/schemas/Error'}
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: Missing, invalid or expired bearer token
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Authenticated user lacks the required role
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
     NotFound:
-      description: Resource not found
+      description: Resource not found or not owned by the authenticated user
       content:
         application/json:
-          schema: {$ref: '#/components/schemas/Error'}
-    ServerError:
-      description: Internal server error
-      content:
-        application/json:
-          schema: {$ref: '#/components/schemas/Error'}
+          schema: { $ref: '#/components/schemas/Error' }

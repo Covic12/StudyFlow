@@ -76,7 +76,9 @@ abstract class BaseDAO
         }
         $stmt = $this->pdo->prepare($sql);
         $stmt->execute($params);
-        return $stmt->rowCount() > 0;
+        if ($stmt->rowCount() > 0) return true;
+        // MySQL reports zero affected rows when the submitted values equal existing values.
+        return $this->findById($id, $userId) !== null;
     }
 
     public function delete(int $id, ?int $userId = null): bool
